@@ -39,10 +39,22 @@ jobs:
           version=$(node -p "require('./package.json').version")
           [ "$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, package.json $version"; exit 1; }
 
+      - name: Already on npm
+        id: npm
+        # npm never accepts a version twice, so a re-run or a moved tag skips publishing instead of failing.
+        run: |
+          name=$(node -p "require('./package.json').name")
+          if [ -n "$(npm view "$name@$GITHUB_REF_NAME" version 2>/dev/null)" ]; then
+            echo "$name@$GITHUB_REF_NAME is already on npm, nothing to publish"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install dependencies
+        if: steps.npm.outputs.published != 'true'
         run: 'npm ci'
 
       - name: Release
+        if: steps.npm.outputs.published != 'true'
         # In GitHub Actions `n8n-node release` lints, builds and runs npm publish with provenance. Without NPM_TOKEN
         # npm authenticates through Trusted Publishing.
         run: |
@@ -60,4 +72,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        # Skipped when the release already exists, so the job can be re-run.
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
