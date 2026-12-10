@@ -1,0 +1,63 @@
+# Publishes n8n-nodes-hintdata to npm with provenance when a version tag is pushed. n8n requires community nodes to be
+# published from GitHub Actions with npm provenance.
+#
+# The tag has no "v" prefix and must equal the version in package.json (checked below). Locally `npm run release`
+# bumps the version, updates CHANGELOG.md, commits and pushes the tag that starts this workflow.
+#
+# npm access: Trusted Publishing (GitHub Actions, workflow publish.yml), or the NPM_TOKEN secret when it is set.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      # Tags without a "v" prefix, as `npm run release` creates them: 0.1.0, 1.2.3.
+      - '*.*.*'
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Required to mint an OIDC token for npm provenance attestation.
+      id-token: write
+      # Scoped down from the default (write) for least-privilege publishing.
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Tag matches package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [ "$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, package.json $version"; exit 1; }
+
+      - name: Install dependencies
+        run: 'npm ci'
+
+      - name: Release
+        # In GitHub Actions `n8n-node release` lints, builds and runs npm publish with provenance. Without NPM_TOKEN
+        # npm authenticates through Trusted Publishing.
+        run: |
+          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          npm run release
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
