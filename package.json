@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-hintdata",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "n8n node for hintdata.ru: Russian address autocomplete and standardization (FIAS), companies by INN or OGRN, banks by BIC, phone checks, names, emails, real estate by cadastral number, reference dictionaries and road routes",
 	"license": "MIT",
 	"homepage": "https://github.com/hintdata/n8n#readme",
@@ -19,7 +19,7 @@
 	],
 	"author": {
 		"name": "hintdata.ru",
-		"email": "dev@hintdata.ru"
+		"email": "support@hintdata.ru"
 	},
 	"repository": {
 		"type": "git",
